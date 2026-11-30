@@ -63,6 +63,7 @@ module.exports = function register({ config, upload, createEntry, listTracks, li
       return res.json(await listTracksPage({
         page,
         pageSize,
+        search: req.query.search,
         filters,
         sortBy: req.query.sortBy,
         sortOrder: req.query.sortOrder

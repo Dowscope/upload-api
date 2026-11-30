@@ -98,7 +98,7 @@ function createMusicCatalog(pool) {
     return rows[0];
   }
 
-  async function listTracksPage({ page = 1, pageSize = 100, filters = {}, sortBy = 'modified', sortOrder = 'asc' } = {}) {
+  async function listTracksPage({ page = 1, pageSize = 100, search = '', filters = {}, sortBy = 'modified', sortOrder = 'asc' } = {}) {
     const safePage = Math.max(1, Math.floor(Number(page) || 1));
     const safePageSize = Math.min(200, Math.max(1, Math.floor(Number(pageSize) || 100)));
     const safeSort = MUSIC_SORTS[sortBy] ? sortBy : 'modified';
@@ -112,6 +112,23 @@ function createMusicCatalog(pool) {
         conditions.push(`${column} LIKE ?`);
         values.push(`%${term.trim().slice(0, 100)}%`);
       }
+    }
+
+    if (typeof search === 'string' && search.trim()) {
+      const searchColumns = [
+        'tracks.relative_path',
+        'tracks.title',
+        'tracks.artist',
+        'tracks.album_artist',
+        'tracks.album',
+        'tracks.genre',
+        'tracks.recording_date',
+        'tracks.bpm',
+        'tracks.musical_key'
+      ];
+      conditions.push(`(${searchColumns.map(column => `COALESCE(${column}, '') LIKE ?`).join(' OR ')})`);
+      const searchTerm = `%${search.trim().slice(0, 100)}%`;
+      values.push(...searchColumns.map(() => searchTerm));
     }
 
     const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
