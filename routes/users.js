@@ -174,13 +174,13 @@ module.exports = function register({ pool, pool_main, config, validateSessionQue
           'UPDATE sessionstore SET status = 0 WHERE user_id = ? AND status = 1 AND expire_date > CURDATE()',
           [user.userid]
         );
-        await connection.query(
+        const [sessionResult] = await connection.query(
           'INSERT INTO sessionstore (user_id, session, expire_date, status) VALUES (?, ?, ?, ?)',
           [user.userid, sessionId, expiresAt, 1]
         );
         await connection.query(
           'INSERT INTO login_history (user_id, logged_in_at, session_id) VALUES (?, CURRENT_TIMESTAMP, ?)',
-          [user.userid, sessionId]
+          [user.userid, sessionResult.insertId]
         );
         await connection.commit();
       } catch (error) {
