@@ -48,6 +48,11 @@ returns basic user fields (`userid`, `email`, `first_name`, `last_name`, and
 `user_type_id`) plus `last_login_at`. It uses the same admin check and does not
 return passwords.
 
+`POST /api/deleteMusicFile` requires an admin session and a relative `filename`.
+It sends `Authorization: Bearer <MUSIC_API_TOKEN>` to the music server's
+`POST /api/delete` to remove the file, then deletes the matching catalog row.
+Set the same token in `.env` on both services.
+
 The webpage can increment music usage counters with `POST /api/recordMusicPlay`
 or `POST /api/recordMusicDownload`, each with `{ "filename": "relative/path.mp3" }`.
 Music list results include `PlayCount` and `DownloadCount`.

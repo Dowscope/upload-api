@@ -28,6 +28,7 @@ const config = {
   },
   servers: {
     music: process.env.MUSIC_SERVER || '192.168.1.101',
+    musicApiToken: process.env.MUSIC_API_TOKEN || '',
     rts: process.env.RTS_SERVER || '192.168.1.113'
   },
   security: {

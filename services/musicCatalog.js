@@ -186,7 +186,32 @@ function createMusicCatalog(pool) {
     );
   }
 
-  return { listTracks, listTracksPage, getTrackCount, getTopTracks, incrementTrackCounter, updateTrackMetadata };
+  async function trackExists(relativePath) {
+    const [tracks] = await pool.promise().query(
+      'SELECT 1 FROM tracks WHERE relative_path = ? LIMIT 1',
+      [relativePath]
+    );
+    return tracks.length > 0;
+  }
+
+  async function deleteTrack(relativePath) {
+    const [result] = await pool.promise().query(
+      'DELETE FROM tracks WHERE relative_path = ?',
+      [relativePath]
+    );
+    return result.affectedRows;
+  }
+
+  return {
+    listTracks,
+    listTracksPage,
+    getTrackCount,
+    getTopTracks,
+    incrementTrackCounter,
+    updateTrackMetadata,
+    trackExists,
+    deleteTrack
+  };
 }
 
 module.exports = createMusicCatalog;
