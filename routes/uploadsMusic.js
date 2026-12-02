@@ -3,7 +3,7 @@ const fs = require('fs');
 const axios = require('axios');
 const path = require('path');
 
-module.exports = function register({ config, upload, createEntry, listTracks, listTracksPage, getTrackCount, getTopTracks, incrementTrackCounter, updateTrackMetadata, trackExists, deleteTrack, verifyAdminSession }) {
+module.exports = function register({ config, upload, createEntry, listTracks, listTracksPage, getTrackCount, getRandomTrack, getTopTracks, incrementTrackCounter, updateTrackMetadata, trackExists, deleteTrack, verifyAdminSession }) {
   const router = express.Router();
   router.post('/uploads', upload, async (req, res) => {
     const result = await createEntry(req.file.originalname);
@@ -34,6 +34,16 @@ module.exports = function register({ config, upload, createEntry, listTracks, li
   };
   router.get('/status', musicStatusHandler);
   router.get('/api/status', musicStatusHandler);
+
+  router.get('/api/random_music', async (req, res, next) => {
+    try {
+      const track = await getRandomTrack();
+      if (!track) return res.status(404).json({ error: 'No tracks in the music catalog' });
+      return res.json(track);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
 
   router.get('/api/list_music', async (req, res, next) => {
@@ -126,29 +136,7 @@ module.exports = function register({ config, upload, createEntry, listTracks, li
       return res.status(400).json({ error: 'filename must identify a file inside the music library' });
     }
 
-    console.log(`Getting Music File: ${filePath}`);
-    const url = `http://${config.servers.music}/api/file`;
-    try {
-      const upstream = await axios.get(url, {
-        params: { filename: filePath },
-        headers: req.headers.range ? { Range: req.headers.range } : {},
-        responseType: 'stream',
-        validateStatus: () => true
-      });
-
-      res.status(upstream.status);
-      for (const header of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
-        if (upstream.headers[header]) res.setHeader(header, upstream.headers[header]);
-      }
-
-      upstream.data.on('error', error => {
-        if (!res.headersSent) return next(error);
-        res.destroy(error);
-      });
-      upstream.data.pipe(res);
-    } catch (error) {
-      next(error);
-    }
+    return proxyMusicFile(config, req, res, next, filePath);
   });
 
   router.post('/api/updateMusicMetadata', async (req, res) => {
@@ -283,3 +271,29 @@ module.exports = function register({ config, upload, createEntry, listTracks, li
   });
   return router;
 };
+
+async function proxyMusicFile(config, req, res, next, filePath) {
+  console.log(`Getting Music File: ${filePath}`);
+  const url = `http://${config.servers.music}/api/file`;
+  try {
+    const upstream = await axios.get(url, {
+      params: { filename: filePath },
+      headers: req.headers.range ? { Range: req.headers.range } : {},
+      responseType: 'stream',
+      validateStatus: () => true
+    });
+
+    res.status(upstream.status);
+    for (const header of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+      if (upstream.headers[header]) res.setHeader(header, upstream.headers[header]);
+    }
+
+    upstream.data.on('error', error => {
+      if (!res.headersSent) return next(error);
+      res.destroy(error);
+    });
+    upstream.data.pipe(res);
+  } catch (error) {
+    next(error);
+  }
+}

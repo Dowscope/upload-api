@@ -53,6 +53,19 @@ function createMusicCatalog(pool) {
     return Number(rows[0].totalSongs);
   }
 
+  async function getRandomTrack() {
+    const total = await getTrackCount();
+    if (total === 0) return null;
+
+    const offset = Math.floor(Math.random() * total);
+    const query = `${LIST_TRACKS_QUERY.replace('ORDER BY tracks.title', '')} LIMIT 1 OFFSET ?`;
+    const [tracks] = await pool.promise().query(query, [offset]);
+    if (tracks.length === 0) return null;
+
+    const { MusicKey, ...track } = tracks[0];
+    return { ...track, Key: MusicKey };
+  }
+
   async function getTopTracks(counter) {
     const counterColumns = {
       play: 'play_count',
@@ -206,6 +219,7 @@ function createMusicCatalog(pool) {
     listTracks,
     listTracksPage,
     getTrackCount,
+    getRandomTrack,
     getTopTracks,
     incrementTrackCounter,
     updateTrackMetadata,
