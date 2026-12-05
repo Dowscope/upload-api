@@ -60,6 +60,12 @@ The webpage can increment music usage counters with `POST /api/recordMusicPlay`
 or `POST /api/recordMusicDownload`, each with `{ "filename": "relative/path.mp3" }`.
 Music list results include `PlayCount` and `DownloadCount`.
 
+`POST /api/update_satisfactory` validates a logged-in user's `session_id` and
+`email`, then forwards an authenticated update request to the DOW Gaming server.
+Any valid logged-in user may call it; admin status is not required. Configure
+`DOW_GAMING_SERVER` and `DOW_GAMING_API_TOKEN` in `.env`. The server receives
+`POST /api/update-satisfactory` with an `Authorization: Bearer` token.
+
 ## Website deployment webhook
 
 `POST /updatesite` deploys the configured Vue repository when GitHub sends a

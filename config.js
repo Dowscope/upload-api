@@ -29,7 +29,9 @@ const config = {
   servers: {
     music: process.env.MUSIC_SERVER || '192.168.1.101',
     musicApiToken: process.env.MUSIC_API_TOKEN || '',
-    rts: process.env.RTS_SERVER || '192.168.1.113'
+    rts: process.env.RTS_SERVER || '192.168.1.113',
+    dowGaming: process.env.DOW_GAMING_SERVER || '192.168.1.26',
+    dowGamingApiToken: process.env.DOW_GAMING_API_TOKEN || ''
   },
   security: {
     saltRounds: envNumber('BCRYPT_SALT_ROUNDS', 10),
