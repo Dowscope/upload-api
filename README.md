@@ -17,9 +17,10 @@ Comma-separated CORS settings accept multiple values. Relative file paths are
 resolved from the project directory. Environment variables supplied by the
 process manager override values loaded from `.env`.
 The music catalog database is selected with `DB_MUSIC_DATABASE`.
-`MUSIC_LIBRARY_ROOT` is the absolute music library path available to the API
-server; the default is `/storage/Music`. The API process needs read access to
-this directory for direct MP3 streaming.
+`MUSIC_LIBRARY_ROOT` is the absolute music-library root used to build the
+filename sent to the fileserver by the legacy `/api/getMusicFile` route. The
+new streaming route sends a relative catalog filename to the fileserver and
+does not require the music directory to be mounted on the API server.
 
 `GET /api/list_music_page` queries the catalog in pages instead of returning
 all tracks. It accepts `page` (default `1`), `pageSize` (default `100`, maximum
@@ -41,7 +42,11 @@ byte ranges (including `HEAD`) for browser buffering and seeking and returns
 `200` for a full file, `206` for a range, `404` for a missing file, `400` for
 an invalid path, `415` for non-MP3 files, and `416` for an invalid range.
 `Accept-Ranges`, `Content-Range`, and `Content-Length` are exposed through
-CORS. `/api/getMusicFile` remains available for existing download clients.
+CORS. The API proxies this request to the fileserver's
+`GET /api/stream?filename=<relative Filename>` endpoint, which must return raw
+MP3 bytes and honor the `Range` header. `/api/getMusicFile` remains available
+for existing download clients and continues to use the fileserver's base64
+`/api/file` endpoint.
 `GET /api/top_played` and `GET /api/top_downloaded` each return up to ten
 tracks with nonzero counts, ordered by the corresponding count. Their response
 items contain track metadata only; the count is used for ranking but omitted.

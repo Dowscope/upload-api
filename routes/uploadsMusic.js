@@ -3,32 +3,6 @@ const fs = require('fs');
 const axios = require('axios');
 const path = require('path');
 
-function parseByteRange(header, size) {
-  if (!header) return null;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!match || size <= 0 || (!match[1] && !match[2])) return false;
-
-  let start;
-  let end;
-  if (!match[1]) {
-    const suffixLength = Number(match[2]);
-    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return false;
-    start = Math.max(size - suffixLength, 0);
-    end = size - 1;
-  } else {
-    start = Number(match[1]);
-    end = match[2] ? Number(match[2]) : size - 1;
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= size) return false;
-    end = Math.min(end, size - 1);
-  }
-  return { start, end };
-}
-
-function isPathInside(root, candidate) {
-  const relative = path.relative(root, candidate);
-  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}
-
 module.exports = function register({ config, upload, createEntry, listTracks, listTracksPage, getTrackCount, getRandomTrack, getTopTracks, incrementTrackCounter, updateTrackMetadata, trackExists, deleteTrack, verifyAdminSession }) {
   const router = express.Router();
   router.post('/uploads', upload, async (req, res) => {
@@ -173,65 +147,11 @@ module.exports = function register({ config, upload, createEntry, listTracks, li
     if (path.extname(filename).toLowerCase() !== '.mp3') {
       return res.status(415).json({ error: 'Only MP3 files can be streamed' });
     }
-
-    let libraryRoot;
-    let filePath;
-    let stat;
-    try {
-      libraryRoot = await fs.promises.realpath(config.files.musicLibraryRoot);
-    } catch (error) {
-      console.error('Music library root is unavailable:', error.message);
-      return res.status(500).json({ error: 'Music library is unavailable on the API server' });
-    }
-
-    const unresolvedPath = path.resolve(libraryRoot, filename);
-    if (!isPathInside(libraryRoot, unresolvedPath)) {
+    const relativePath = path.posix.normalize(filename);
+    if (path.posix.isAbsolute(relativePath) || relativePath === '.' || relativePath === '..' || relativePath.startsWith('../')) {
       return res.status(400).json({ error: 'filename must identify a file inside the music library' });
     }
-
-    try {
-      filePath = await fs.promises.realpath(unresolvedPath);
-      if (!isPathInside(libraryRoot, filePath)) {
-        return res.status(400).json({ error: 'filename must identify a file inside the music library' });
-      }
-      stat = await fs.promises.stat(filePath);
-    } catch (error) {
-      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
-        return res.status(404).json({ error: 'MP3 file was not found' });
-      }
-      return next(error);
-    }
-
-    if (!stat.isFile() || stat.size <= 0) {
-      return res.status(404).json({ error: 'MP3 file was not found' });
-    }
-
-    const range = parseByteRange(req.get('range'), stat.size);
-    if (range === false) {
-      res.setHeader('Content-Range', `bytes */${stat.size}`);
-      return res.status(416).end();
-    }
-
-    const start = range ? range.start : 0;
-    const end = range ? range.end : stat.size - 1;
-    res.status(range ? 206 : 200);
-    res.set({
-      'Accept-Ranges': 'bytes',
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': String(end - start + 1),
-      'Last-Modified': stat.mtime.toUTCString(),
-      'Cache-Control': 'private, no-cache'
-    });
-    if (range) res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
-    if (req.method === 'HEAD') return res.end();
-
-    const fileStream = fs.createReadStream(filePath, { start, end });
-    fileStream.on('error', error => {
-      if (!res.headersSent) return next(error);
-      res.destroy(error);
-    });
-    req.on('aborted', () => fileStream.destroy());
-    return fileStream.pipe(res);
+    return proxyMusicStream(config, req, res, next, relativePath);
   };
 
   router.get('/api/streamMusicFile', streamMusicFile);
@@ -393,5 +313,44 @@ async function proxyMusicFile(config, req, res, next, filePath) {
     upstream.data.pipe(res);
   } catch (error) {
     next(error);
+  }
+}
+
+async function proxyMusicStream(config, req, res, next, filename) {
+  const url = `http://${config.servers.music}/api/stream`;
+  try {
+    const upstream = await axios.request({
+      method: req.method.toLowerCase(),
+      url,
+      params: { filename },
+      headers: {
+        Accept: 'audio/mpeg',
+        ...(req.headers.range ? { Range: req.headers.range } : {})
+      },
+      responseType: 'stream',
+      validateStatus: () => true
+    });
+
+    res.status(upstream.status);
+    for (const header of ['content-length', 'content-range', 'accept-ranges', 'last-modified', 'cache-control']) {
+      if (upstream.headers[header]) res.setHeader(header, upstream.headers[header]);
+    }
+    res.setHeader('Content-Type', upstream.headers['content-type'] || 'audio/mpeg');
+
+    if (req.method === 'HEAD') {
+      upstream.data.destroy();
+      return res.end();
+    }
+
+    upstream.data.on('error', error => {
+      if (!res.headersSent) return next(error);
+      res.destroy(error);
+    });
+    req.on('aborted', () => upstream.data.destroy());
+    return upstream.data.pipe(res);
+  } catch (error) {
+    console.error('Music stream proxy failed:', error.message);
+    if (res.headersSent) return res.destroy(error);
+    return res.status(502).json({ error: 'Music server could not stream the file' });
   }
 }
