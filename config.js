@@ -51,10 +51,12 @@ const config = {
     origins: envList('CORS_ORIGINS', [
       'http://localhost:55000',
       'http://localhost:8080',
-      'http://dowscopemedia.ca'
+      'http://dowscopemedia.ca',
+      'https://dowscopemedia.ca'
     ].join(',')),
-    methods: envList('CORS_METHODS', 'GET,POST'),
-    allowedHeaders: envList('CORS_ALLOWED_HEADERS', 'Content-Type,Authorization')
+    methods: envList('CORS_METHODS', 'GET,HEAD,POST'),
+    allowedHeaders: envList('CORS_ALLOWED_HEADERS', 'Content-Type,Authorization'),
+    exposedHeaders: envList('CORS_EXPOSED_HEADERS', 'Accept-Ranges,Content-Range,Content-Length')
   },
   files: {
     uploadDir: envPath('UPLOAD_DIR', 'uploads'),

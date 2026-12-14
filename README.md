@@ -17,9 +17,9 @@ Comma-separated CORS settings accept multiple values. Relative file paths are
 resolved from the project directory. Environment variables supplied by the
 process manager override values loaded from `.env`.
 The music catalog database is selected with `DB_MUSIC_DATABASE`.
-`MUSIC_LIBRARY_ROOT` is the absolute library path on the music server; the
-default is `/storage/Music`. The music playback endpoint adds this root to the
-relative filename supplied by the browser before requesting the file.
+`MUSIC_LIBRARY_ROOT` is the absolute music library path available to the API
+server; the default is `/storage/Music`. The API process needs read access to
+this directory for direct MP3 streaming.
 
 `GET /api/list_music_page` queries the catalog in pages instead of returning
 all tracks. It accepts `page` (default `1`), `pageSize` (default `100`, maximum
@@ -32,8 +32,16 @@ route remains available for clients that still expect the complete array.
 `GET /api/status` returns the catalog size as `{ "totalSongs": number }`.
 `/status` is also available when calling the API server directly.
 `GET /api/random_music` returns metadata for one random catalog track,
-including its `Filename`. Pass that filename to `/api/getMusicFile` to fetch
-and play the audio.
+including its `Filename`. Pass that relative filename to
+`GET /api/streamMusicFile?filename=<encoded Filename>` to stream raw MP3 audio.
+For example, `mymp3pool/song.mp3` becomes
+`/api/streamMusicFile?filename=mymp3pool%2Fsong.mp3`. The route supports HTTP
+byte ranges (including `HEAD`) for browser buffering and seeking and returns
+`audio/mpeg`. It is public, like the existing playback route. Responses use
+`200` for a full file, `206` for a range, `404` for a missing file, `400` for
+an invalid path, `415` for non-MP3 files, and `416` for an invalid range.
+`Accept-Ranges`, `Content-Range`, and `Content-Length` are exposed through
+CORS. `/api/getMusicFile` remains available for existing download clients.
 `GET /api/top_played` and `GET /api/top_downloaded` each return up to ten
 tracks with nonzero counts, ordered by the corresponding count. Their response
 items contain track metadata only; the count is used for ranking but omitted.

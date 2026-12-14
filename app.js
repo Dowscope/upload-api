@@ -22,7 +22,8 @@ function createApp() {
   app.use(cors({
     origin: config.cors.origins,
     methods: config.cors.methods,
-    allowedHeaders: config.cors.allowedHeaders
+    allowedHeaders: config.cors.allowedHeaders,
+    exposedHeaders: config.cors.exposedHeaders
   }));
   app.use(express.json({
     verify(req, res, body) {
